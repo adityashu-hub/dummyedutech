@@ -1,0 +1,97 @@
+generator client { provider = "prisma-client-js" }
+datasource db { provider = "postgresql"
+  url = env("DATABASE_URL") }
+
+enum Role { STUDENT TEACHER ADMIN }
+enum PaymentStatus { PENDING PAID FAILED }
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  name         String
+  passwordHash String
+  role         Role     @default(STUDENT)
+  createdAt    DateTime @default(now())
+  progress     LessonProgress[]
+  payments     Payment[]
+  attempts     QuizAttempt[]
+  certificates Certificate[]
+}
+
+model Course {
+  id           String   @id @default(cuid())
+  slug         String   @unique
+  title        String
+  grade        Int
+  description  String
+  lessons      Lesson[]
+  questions    Question[]
+  payments     Payment[]
+  certificates Certificate[]
+}
+
+model Lesson {
+  id          String @id @default(cuid())
+  courseId    String
+  course      Course @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  order       Int
+  title       String
+  durationSec Int
+  videoUrl    String @default("")
+  summary     String @default("")
+  progress    LessonProgress[]
+  @@unique([courseId, order])
+}
+
+model Question {
+  id          String   @id @default(cuid())
+  courseId    String
+  course      Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  text        String
+  options     String[]
+  answerIdx   Int
+  explanation String
+}
+
+model LessonProgress {
+  userId      String
+  lessonId    String
+  completedAt DateTime @default(now())
+  user        User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  lesson      Lesson @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  @@id([userId, lessonId])
+}
+
+model QuizAttempt {
+  id        String   @id @default(cuid())
+  userId    String
+  courseId  String
+  score     Int
+  total     Int
+  createdAt DateTime @default(now())
+  user      User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Payment {
+  id        String        @id @default(cuid())
+  orderId   String        @unique
+  userId    String
+  courseId  String
+  amount    Int
+  status    PaymentStatus @default(PENDING)
+  createdAt DateTime      @default(now())
+  paidAt    DateTime?
+  user      User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  course    Course @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  @@index([userId, courseId, status])
+}
+
+model Certificate {
+  code     String   @id
+  userId   String
+  courseId String
+  issuedAt DateTime @default(now())
+  user     User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  course   Course @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  @@unique([userId, courseId])
+}
